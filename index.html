@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Questionnaire Evaluator</title>
+</head>
+<body>
+  <h1>Questionnaire</h1>
+  <form id="questionnaire-form">
+    <!-- Questions will be injected here -->
+  </form>
+  <pre id="result"></pre>
+  <script>
+    let questions = [];
+    function boldify(text) {
+      return text.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+    }
+    async function loadQuestions() {
+      const res = await fetch('http://localhost:5000/api/questionnaire');
+      questions = await res.json();
+      const form = document.getElementById('questionnaire-form');
+      form.innerHTML = ''; // Clear all
+      questions.forEach((q, idx) => {
+        const div = document.createElement('div');
+        div.style.border = "1px solid #ccc";
+        div.style.padding = "12px";
+        div.style.margin = "12px 0";
+        div.style.borderRadius = "8px";
+        div.style.background = "#f9f9f9";
+        // Use boldify for question text
+        div.innerHTML = `<strong>Q${idx + 1}.</strong> ${boldify(q.question)}<br>` +
+          q.options.map(opt =>
+            `<label style="margin-right:16px;"><input type="radio" name="q${idx}" value="${opt}"> ${boldify(opt)}</label>`
+          ).join('<br>');
+        form.appendChild(div);
+      });
+      // Add the submit button at the end
+      const submitBtn = document.createElement('button');
+      submitBtn.type = 'submit';
+      submitBtn.id = 'submit-btn';
+      submitBtn.textContent = 'Submit';
+      form.appendChild(submitBtn);
+    }
+    async function submitAnswers(event) {
+      event.preventDefault();
+      document.getElementById('result').textContent = "Evaluating, please wait...";
+      const answers = questions.map((q, idx) => {
+        const radios = document.getElementsByName('q'+idx);
+        for (const r of radios) if (r.checked) return r.value;
+        return '';
+      });
+      const res = await fetch('http://localhost:5000/api/evaluate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({answers})
+      });
+      const data = await res.json();
+      document.getElementById('result').textContent = data.evaluation;
+    }
+    document.getElementById('questionnaire-form').addEventListener('submit', submitAnswers);
+    loadQuestions();
+  </script>
+</body>
+</html>
